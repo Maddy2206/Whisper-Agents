@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Whisper Market</title>
+<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+<style>
+:root {
+  --bg:      #080a10; --surface:#10131f; --surface2:#171a2b;
+  --border:  #1d2035; --accent: #00d4ff; --accent2: #7c6dff;
+  --green:   #00e676; --red:    #ff4f6a; --yellow:  #ffd740;
+  --purple:  #c084fc; --text:   #e2e4f0; --muted:   #565877;
+  --mono:    'JetBrains Mono','Fira Code','Consolas',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:'Segoe UI',system-ui,sans-serif;font-size:13px}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* ══ START SCREEN ══ */
+#start-screen{display:flex;flex-direction:column;align-items:center;
+  min-height:100vh;gap:18px;padding:28px;overflow-y:auto;justify-content:center}
+.logo h1{font-size:38px;font-weight:900;letter-spacing:6px;text-align:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;text-transform:uppercase}
+.logo p{color:var(--muted);font-size:12px;letter-spacing:2px;text-align:center;margin-top:4px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:24px 28px;width:100%;max-width:460px;box-shadow:0 0 40px rgba(0,212,255,.05)}
+.card h2{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:2px;margin-bottom:16px}
+.field{margin-bottom:14px}
+.field label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:5px}
+.field label span{color:var(--accent);font-weight:700}
+.field input[type=range]{width:100%;-webkit-appearance:none;height:3px;
+  background:var(--border);border-radius:2px;outline:none}
+.field input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;
+  width:13px;height:13px;border-radius:50%;background:var(--accent);cursor:pointer}
+.field select,.field input[type=number]{width:100%;padding:8px 10px;background:var(--surface2);
+  border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;outline:none}
+.field select:focus,.field input:focus{border-color:var(--accent)}
+.btn{width:100%;padding:12px;border:none;border-radius:8px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#000;font-size:14px;font-weight:800;cursor:pointer;letter-spacing:1px;
+  text-transform:uppercase;transition:opacity .15s}
+.btn:hover{opacity:.85}.btn:disabled{opacity:.4;cursor:not-allowed}
+.mode-btn{flex:1;padding:5px 0;background:var(--surface2);border:1px solid var(--border);
+  border-radius:5px;color:var(--muted);font-size:11px;cursor:pointer;transition:all .15s}
+.mode-btn.active{background:var(--accent2);border-color:var(--accent2);color:#fff;font-weight:700}
+.mode-btn:hover:not(.active){border-color:var(--accent2);color:var(--accent2)}
+.agent-model-row{display:flex;align-items:center;gap:6px}
+.agent-model-row .alabel{font-size:11px;color:var(--muted);width:60px;flex-shrink:0}
+.agent-model-row select{flex:1;padding:5px 8px;background:var(--surface2);
+  border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:11px;outline:none}
+.agent-model-row select:focus{border-color:var(--accent)}
+.tier-badge{font-size:9px;padding:1px 5px;border-radius:3px;font-weight:700;white-space:nowrap}
+.tier-fast{background:rgba(0,212,255,.12);color:var(--accent);border:1px solid rgba(0,212,255,.25)}
+.tier-balanced{background:rgba(124,109,255,.12);color:var(--accent2);border:1px solid rgba(124,109,255,.25)}
+.tier-powerful{background:rgba(0,230,118,.12);color:var(--green);border:1px solid rgba(0,230,118,.25)}
+.tier-best{background:rgba(255,215,64,.12);color:var(--yellow);border:1px solid rgba(255,215,64,.25)}
+.tier-reasoning{background:rgba(192,132,252,.12);color:var(--purple);border:1px solid rgba(192,132,252,.25)}
+.how-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.how-item{background:var(--surface2);border:1px solid var(--border);border-radius:6px;
+  padding:9px 10px;display:flex;gap:7px;align-items:flex-start}
+.how-icon{font-size:16px;flex-shrink:0}
+.how-text b{display:block;font-size:11px;color:var(--text);margin-bottom:2px}
+.how-text{font-size:10px;color:var(--muted);line-height:1.4}
+
+/* ══ ROUND OVERLAY ══ */
+#round-overlay{
+  display:none;position:fixed;inset:0;z-index:100;
+  background:rgba(8,10,16,.94);
+  align-items:center;justify-content:center;flex-direction:column;
+  animation:fadeIn .35s ease
+}
+#round-overlay.show{display:flex}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.ov-badge{font-size:11px;letter-spacing:3px;text-transform:uppercase;
+  color:var(--muted);margin-bottom:12px}
+.ov-round{font-size:80px;font-weight:900;letter-spacing:4px;line-height:1;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.ov-of{font-size:16px;color:var(--muted);margin-top:4px;margin-bottom:32px}
+.ov-countdown{
+  width:90px;height:90px;border-radius:50%;
+  border:3px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:44px;font-weight:900;color:var(--yellow);
+  font-family:var(--mono);
+  box-shadow:0 0 30px rgba(255,215,64,.18);
+  margin-bottom:24px;
+  animation:pulse-ring 1s ease-in-out infinite
+}
+@keyframes pulse-ring{0%,100%{box-shadow:0 0 20px rgba(255,215,64,.15)}
+  50%{box-shadow:0 0 40px rgba(255,215,64,.35)}}
+.ov-label{font-size:12px;color:var(--muted);letter-spacing:1px;margin-bottom:28px}
+.ov-scores{display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
+.ov-score-chip{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:10px 16px;text-align:center;min-width:80px}
+.ov-score-chip .name{font-size:11px;color:var(--muted);margin-bottom:4px}
+.ov-score-chip .val{font-size:20px;font-weight:800;color:var(--accent);font-family:var(--mono)}
+.ov-score-chip .sub{font-size:9px;color:var(--muted)}
+
+/* ══ GAME SCREEN ══ */
+#game-screen{display:none;flex-direction:column;height:100vh}
+
+/* topbar */
+#topbar{background:var(--surface);border-bottom:1px solid var(--border);
+  height:44px;padding:0 14px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+.tb-logo{font-size:14px;font-weight:900;letter-spacing:3px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.tb-badge{background:var(--surface2);border:1px solid var(--border);
+  border-radius:4px;padding:2px 8px;font-size:11px;color:var(--muted)}
+.tb-badge b{color:var(--text)}
+#round-dots{display:flex;gap:3px;margin-left:auto}
+.rdot{width:7px;height:7px;border-radius:50%;background:var(--border);transition:background .3s}
+.rdot.done{background:var(--accent)}.rdot.active{background:var(--yellow);box-shadow:0 0 6px var(--yellow)}
+#round-label{font-size:11px;color:var(--muted);min-width:60px}
+#budget-bar-outer{width:70px;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+#budget-bar-fill{height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--yellow));
+  border-radius:2px;transition:width .5s}
+#budget-label{font-size:11px;color:var(--muted);white-space:nowrap}
+#status-pill{padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;
+  background:var(--surface2);border:1px solid var(--border);color:var(--muted)}
+#status-pill.running{border-color:var(--green);color:var(--green)}
+#status-pill.paused{border-color:var(--yellow);color:var(--yellow)}
+#status-pill.finished{border-color:var(--accent);color:var(--accent)}
+#status-pill.error{border-color:var(--red);color:var(--red)}
+
+/* main 3-col */
+#main-layout{display:grid;grid-template-columns:210px 1fr 300px;flex:1;overflow:hidden}
+
+/* ── LEFT agents ── */
+#agents-panel{border-right:1px solid var(--border);overflow-y:auto;padding:8px}
+#agents-panel h3{font-size:10px;color:var(--muted);text-transform:uppercase;
+  letter-spacing:1.5px;padding:4px 2px 8px}
+.acard{background:var(--surface);border:1px solid var(--border);
+  border-radius:8px;padding:9px 10px;margin-bottom:6px;position:relative;overflow:hidden;
+  transition:border-color .25s,box-shadow .25s}
+.acard::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;
+  border-radius:8px 0 0 8px;background:var(--accent2);opacity:.4;transition:opacity .3s,background .3s}
+.acard.thinking{border-color:var(--yellow);box-shadow:0 0 14px rgba(255,215,64,.1)}
+.acard.thinking::before{background:var(--yellow);opacity:1}
+.acard.winner{border-color:var(--yellow);box-shadow:0 0 20px rgba(255,215,64,.25)}
+.acard.winner::before{background:var(--yellow);opacity:1}
+.ah{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.av{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-size:14px;
+  background:var(--surface2);flex-shrink:0}
+.aname{font-weight:700;font-size:12px}
+.adisp{font-size:9px;color:var(--muted);line-height:1.3;margin-top:1px}
+.athink-dot{display:none;width:6px;height:6px;border-radius:50%;background:var(--yellow);
+  margin-left:auto;flex-shrink:0;animation:blink 1s ease-in-out infinite}
+.acard.thinking .athink-dot{display:block}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.15}}
+.score-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.score-val{font-size:11px;font-family:var(--mono)}
+.rep-val{font-size:10px}
+.score-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:5px}
+.score-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));
+  border-radius:2px;transition:width .6s}
+.cov-label{font-size:9px;color:var(--muted);margin-bottom:2px}
+.code-cells{display:flex;gap:1px;margin-bottom:5px}
+.cc{flex:1;height:5px;border-radius:1px;background:var(--border);transition:background .4s}
+.cc.known{background:var(--accent)}.cc.full{background:var(--yellow)}
+.frag-row{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px}
+.fb{font-family:var(--mono);font-size:9px;padding:2px 5px;border-radius:3px;
+  border:1px solid;font-weight:700}
+.fb.init{border-color:var(--accent2);color:var(--accent2);background:rgba(124,109,255,.08)}
+.fb.traded{border-color:var(--yellow);color:var(--yellow);background:rgba(255,215,64,.08)}
+.alast{font-size:10px;color:var(--muted);font-style:italic;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:13px}
+
+/* ── CENTER network ── */
+#center-panel{display:flex;flex-direction:column;overflow:hidden}
+#net-wrap{flex:1;position:relative;min-height:0}
+#network-vis{width:100%;height:100%}
+#reasoning-strip{border-top:1px solid var(--border);background:var(--surface);
+  padding:7px 12px;flex-shrink:0;min-height:46px}
+#reasoning-strip .rl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
+#reasoning-text{font-family:var(--mono);font-size:11px;color:var(--purple);line-height:1.4;
+  max-height:42px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+
+/* trade flash overlay on network */
+#trade-flash{position:absolute;pointer-events:none;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  background:rgba(255,215,64,.12);border:1px solid rgba(255,215,64,.4);
+  border-radius:10px;padding:8px 16px;font-size:12px;font-weight:700;
+  color:var(--yellow);white-space:nowrap;opacity:0;transition:opacity .2s;
+  z-index:10}
+#trade-flash.show{opacity:1}
+
+/* ── RIGHT feed ── */
+#feed-panel{border-left:1px solid var(--border);display:flex;flex-direction:column}
+#feed-header{padding:7px 12px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;flex-shrink:0}
+#feed-header h3{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px}
+#feed-count{margin-left:auto;font-size:10px;color:var(--muted);font-family:var(--mono)}
+#feed-list{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
+
+/* feed items */
+.fi{border-radius:8px;background:var(--surface);border:1px solid var(--border);
+  overflow:hidden;animation:slideIn .25s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* round start banner */
+.fi-round{background:linear-gradient(135deg,rgba(124,109,255,.12),rgba(0,212,255,.08));
+  border-color:var(--accent2);padding:10px 14px;text-align:center}
+.fi-round .rn{font-size:18px;font-weight:900;letter-spacing:2px;color:var(--accent2)}
+.fi-round .rs{font-size:10px;color:var(--muted);margin-top:2px}
+
+/* thinking */
+.fi-think{padding:8px 12px;display:flex;align-items:center;gap:8px}
+.fi-think .icon{font-size:14px}.fi-think .name{font-weight:700;font-size:12px}
+.fi-think .sub{font-size:10px;color:var(--muted)}
+
+/* acted */
+.fi-act{padding:8px 12px;display:flex;align-items:center;gap:8px}
+.fi-act .icon{font-size:14px}.fi-act .body{flex:1}
+.fi-act .name{font-weight:700;font-size:12px}
+.fi-act .pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.pill{font-size:9px;padding:2px 6px;border-radius:10px;font-weight:700;
+  background:var(--surface2);border:1px solid var(--border);color:var(--muted)}
+.pill.active{border-color:var(--accent);color:var(--accent)}
+
+/* message */
+.fi-msg{padding:10px 12px}
+.fi-msg .mh{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.fi-msg .icon{font-size:13px}
+.fi-msg .arrow{font-size:11px;font-weight:700;color:var(--text)}
+.fi-msg .muted{color:var(--muted);font-size:11px}
+.fi-msg .body{font-size:11px;color:var(--muted);font-style:italic;
+  line-height:1.4;padding:6px 8px;background:var(--surface2);
+  border-radius:5px;border-left:2px solid var(--muted)}
+
+/* TRADE — the star of the show */
+.fi-trade{border-color:var(--green);}
+.fi-trade.broken{border-color:var(--red)}
+.fi-trade .th{display:flex;align-items:center;gap:0;padding:10px 14px 8px;border-bottom:1px solid var(--border)}
+.fi-trade .agents{font-size:14px;font-weight:900;display:flex;align-items:center;gap:6px;flex:1}
+.fi-trade .arrow-big{font-size:16px;color:var(--accent)}
+.fi-trade .broken-arrow{color:var(--red)}
+.fi-trade .verdict{padding:3px 9px;border-radius:12px;font-size:11px;font-weight:800}
+.fi-trade .vkept{background:rgba(0,230,118,.15);color:var(--green);border:1px solid rgba(0,230,118,.3)}
+.fi-trade .vbroken{background:rgba(255,79,106,.15);color:var(--red);border:1px solid rgba(255,79,106,.3)}
+.fi-trade .tb{padding:8px 14px;display:flex;flex-direction:column;gap:4px}
+.fi-trade .row{display:flex;align-items:center;gap:6px;font-size:11px}
+.fi-trade .label{color:var(--muted);width:52px;flex-shrink:0}
+.fi-trade .fval{font-family:var(--mono);font-size:12px;font-weight:700;
+  padding:2px 7px;border-radius:4px;background:var(--surface2);border:1px solid var(--border);color:var(--accent)}
+.fi-trade .promise{color:var(--muted);font-style:italic;font-size:10px}
+.fi-trade .rep-change{font-size:10px;font-weight:700}
+.fi-trade .rep-plus{color:var(--green)}.fi-trade .rep-minus{color:var(--red)}
+
+/* submission */
+.fi-sub{padding:10px 14px}
+.fi-sub .sh{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.fi-sub .icon{font-size:14px}
+.fi-sub .name{font-weight:700;font-size:12px}
+.fi-sub .score-badge{margin-left:auto;padding:3px 9px;border-radius:12px;font-weight:800;font-size:11px}
+.fi-sub .sb-good{background:rgba(0,230,118,.15);color:var(--green);border:1px solid rgba(0,230,118,.3)}
+.fi-sub .sb-mid{background:rgba(255,215,64,.12);color:var(--yellow);border:1px solid rgba(255,215,64,.3)}
+.fi-sub .sb-low{background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+.fi-sub .code{font-family:var(--mono);font-size:13px;font-weight:700;
+  padding:6px 10px;background:var(--surface2);border-radius:5px;
+  border:1px solid var(--border);letter-spacing:2px;color:var(--text)}
+.fi-sub.winner-sub{border-color:var(--yellow);background:rgba(255,215,64,.04)}
+
+/* game over */
+.fi-over{padding:14px;text-align:center;border-color:var(--yellow);
+  background:rgba(255,215,64,.04)}
+.fi-over .title{font-size:18px;font-weight:900;color:var(--yellow);margin-bottom:4px}
+.fi-over .secret{font-family:var(--mono);font-size:14px;letter-spacing:3px;
+  color:var(--accent);margin:8px 0}
+
+/* win banner */
+#win-banner{display:none;position:fixed;inset:0;z-index:200;
+  background:rgba(8,10,16,.88);align-items:center;justify-content:center}
+#win-banner.show{display:flex}
+.wcard{background:var(--surface);border:1px solid var(--yellow);border-radius:16px;
+  padding:44px 56px;text-align:center;max-width:420px;
+  box-shadow:0 0 60px rgba(255,215,64,.2);
+  animation:pop .4s cubic-bezier(.175,.885,.32,1.275)}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.we{font-size:56px;margin-bottom:10px}
+.wt{font-size:26px;font-weight:900;letter-spacing:3px;color:var(--yellow);
+  text-transform:uppercase;margin-bottom:6px}
+.ws{color:var(--muted);font-size:14px;margin-bottom:20px}
+.wscores{text-align:left;font-family:var(--mono);font-size:12px;
+  line-height:2.2;background:var(--surface2);border-radius:8px;
+  padding:12px 16px;margin-bottom:20px;border:1px solid var(--border)}
+.wbtn{padding:10px 28px;border:1px solid var(--yellow);background:transparent;
+  color:var(--yellow);border-radius:6px;cursor:pointer;font-size:13px;
+  font-weight:700;letter-spacing:1px;transition:background .2s}
+.wbtn:hover{background:rgba(255,215,64,.1)}
+</style>
+</head>
+<body>
+
+<!-- ════ START SCREEN ════ -->
+<div id="start-screen">
+  <div class="logo">
+    <h1>⬡ Whisper Market</h1>
+    <p>Multi-agent secret code trading simulation</p>
+  </div>
+
+  <div class="card">
+    <h2>Configure Game</h2>
+    <div class="field">
+      <label>Agents <span id="v-agents">3</span></label>
+      <input type="range" id="cfg-agents" min="3" max="10" value="3"
+             oninput="document.getElementById('v-agents').textContent=this.value"/>
+    </div>
+    <div class="field">
+      <label>Rounds <span id="v-rounds">8</span></label>
+      <input type="range" id="cfg-rounds" min="3" max="20" value="8"
+             oninput="document.getElementById('v-rounds').textContent=this.value"/>
+    </div>
+    <!-- MODEL ASSIGNMENT -->
+    <div style="margin-bottom:14px">
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:8px">Model Assignment</div>
+      <div style="display:flex;gap:4px;margin-bottom:10px" id="mode-btns">
+        <button class="mode-btn active" id="mode-same"    onclick="setMode('same')"    >Same for all</button>
+        <button class="mode-btn"        id="mode-random"  onclick="setMode('random')"  >Randomize</button>
+        <button class="mode-btn"        id="mode-custom"  onclick="setMode('custom')"  >Custom</button>
+      </div>
+
+      <!-- same-for-all: single dropdown -->
+      <div id="panel-same">
+        <div class="field" style="margin-bottom:0">
+          <select id="cfg-model-global">
+            <option value="qwen-turbo">qwen-turbo — loading...</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- random: show current randomised assignment, refresh button -->
+      <div id="panel-random" style="display:none">
+        <div id="random-preview" style="font-size:11px;color:var(--muted);line-height:2;
+             background:var(--surface2);border:1px solid var(--border);border-radius:6px;
+             padding:8px 10px;margin-bottom:6px">Loading models…</div>
+        <button onclick="randomizeModels()" style="font-size:11px;padding:5px 12px;
+             background:transparent;border:1px solid var(--accent2);border-radius:5px;
+             color:var(--accent2);cursor:pointer">🔀 Re-randomize</button>
+      </div>
+
+      <!-- custom: per-agent dropdowns -->
+      <div id="panel-custom" style="display:none">
+        <div id="custom-selects" style="display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Budget (USD) <span></span></label>
+      <input type="number" id="cfg-budget" value="2.00" step="0.50" min="0.10" max="20"/>
+    </div>
+    <div class="field">
+      <label>Round delay (seconds) <span id="v-delay">5</span></label>
+      <input type="range" id="cfg-delay" min="3" max="15" value="5" step="1"
+             oninput="document.getElementById('v-delay').textContent=this.value"/>
+    </div>
+    <button class="btn" id="start-btn" onclick="startGame()">▶ Start Game</button>
+  </div>
+
+  <div class="card" style="max-width:460px">
+    <h2>How It Works</h2>
+    <div class="how-grid">
+      <div class="how-item"><div class="how-icon">🔐</div>
+        <div class="how-text"><b>Hidden 12-char password</b>Split into 4 fragments (3 chars each), distributed among agents</div></div>
+      <div class="how-item"><div class="how-icon">🤝</div>
+        <div class="how-text"><b>Trade to win</b>Share fragments to help others — you keep YOUR copy too (non-rivalrous)</div></div>
+      <div class="how-item"><div class="how-icon">🎭</div>
+        <div class="how-text"><b>Lies are allowed</b>Send fake fragment values to mislead rivals — but lies hurt reputation</div></div>
+      <div class="how-item"><div class="how-icon">🏆</div>
+        <div class="how-text"><b>First correct submit wins</b>Collect all 4 fragments, reconstruct the code, and submit it</div></div>
+    </div>
+    <div style="font-size:10px;color:var(--muted);text-align:center;border-top:1px solid var(--border);padding-top:10px">
+      Requires: <code style="color:var(--accent)">uvicorn api:app --port 8000</code>
+      &nbsp;+&nbsp; <code style="color:var(--accent)">QWEN_API_KEY</code> env var
+    </div>
+  </div>
+</div>
+
+<!-- ════ ROUND OVERLAY ════ -->
+<div id="round-overlay">
+  <div class="ov-badge">NEXT ROUND</div>
+  <div class="ov-round" id="ov-num">1</div>
+  <div class="ov-of" id="ov-of">of 8</div>
+  <div class="ov-countdown" id="ov-cd">5</div>
+  <div class="ov-label">seconds until round begins</div>
+  <div class="ov-scores" id="ov-scores"></div>
+</div>
+
+<!-- ════ GAME SCREEN ════ -->
+<div id="game-screen">
+
+  <div id="topbar">
+    <span class="tb-logo">⬡ WHISPER</span>
+    <div class="tb-badge">Game <b id="tb-gid">—</b></div>
+    <div class="tb-badge">Agents <b id="tb-agents">—</b></div>
+    <div id="round-dots"></div>
+    <span id="round-label" style="font-size:11px;color:var(--muted)">Round —</span>
+    <span id="budget-label">$0.0000</span>
+    <div id="budget-bar-outer"><div id="budget-bar-fill"></div></div>
+    <span id="status-pill">waiting</span>
+  </div>
+
+  <div id="main-layout">
+
+    <div id="agents-panel">
+      <h3>Agents</h3>
+      <div id="agent-cards"></div>
+    </div>
+
+    <div id="center-panel">
+      <div id="net-wrap">
+        <div id="network-vis"></div>
+        <div id="trade-flash"></div>
+      </div>
+      <div id="reasoning-strip">
+        <div class="rl">Agent Reasoning (private)</div>
+        <div id="reasoning-text">Waiting for agents…</div>
+      </div>
+    </div>
+
+    <div id="feed-panel">
+      <div id="feed-header">
+        <h3>Live Events</h3>
+        <span id="feed-count">0</span>
+      </div>
+      <div id="feed-list"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ════ WIN BANNER ════ -->
+<div id="win-banner">
+  <div class="wcard">
+    <div class="we">🏆</div>
+    <div class="wt" id="wt">Winner!</div>
+    <div class="ws" id="ws"></div>
+    <div class="wscores" id="wscores"></div>
+    <button class="wbtn" onclick="reset()">Play Again</button>
+  </div>
+</div>
+
+<script>
+// ════════ CONSTANTS ════════
+const FRAG_POS = { F1:[0,1,2], F2:[3,4,5], F3:[6,7,8], F4:[9,10,11] };
+const COLORS   = ['#00d4ff','#7c6dff','#00e676','#ffd740','#ff4f6a','#c084fc','#f97316','#06b6d4'];
+
+function coveredBy(fragIds){
+  const s=new Set(); (fragIds||[]).forEach(f=>(FRAG_POS[f]||[]).forEach(p=>s.add(p))); return s;
+}
+function dispEmoji(d=''){
+  d=d.toLowerCase();
+  if(d.includes('cautious'))return'🤝';if(d.includes('ruthless'))return'😈';
+  if(d.includes('long'))return'🤜';if(d.includes('exploit'))return'🐍';
+  if(d.includes('paranoid')||d.includes('deceptive'))return'🎭';
+  if(d.includes('generous'))return'🎁';return'🤖';
+}
+
+// ════════ STATE ════════
+const S={
+  gameId:null, numRounds:8, budgetUsd:2, agents:{}, agentOrder:[],
+  round:0, eventCount:0, sse:null,
+  visNodes:null, visEdges:null, visNet:null,
+  edgeMap:{},
+  cdInterval:null,
+};
+
+// ════════ MODEL ASSIGNMENT ════════
+let MODELS = [];          // [{id, tier, desc}] loaded from /models
+let assignMode = 'same';  // 'same' | 'random' | 'custom'
+let randomAssignment = []; // current random assignment for preview
+
+const TIER_ICONS = { fast:'⚡', balanced:'⚖', powerful:'🧠', best:'🔥', reasoning:'💭' };
+
+async function loadModels() {
+  try {
+    const r = await fetch('/models');
+    if (!r.ok) throw new Error();
+    MODELS = await r.json();
+  } catch {
+    // Fallback list if backend unreachable
+    MODELS = [
+      {id:'qwen-flash',    tier:'fast',     desc:'Very fast & cheap'},
+      {id:'qwen-turbo',    tier:'fast',     desc:'Fast, cost-efficient'},
+      {id:'qwen-plus',     tier:'balanced', desc:'Balanced performance/cost'},
+      {id:'qwen-max',      tier:'powerful', desc:'Most capable standard Qwen'},
+      {id:'qwen3-32b',     tier:'powerful', desc:'Qwen3 32B strong reasoning'},
+      {id:'qwen3-max',     tier:'powerful', desc:'Qwen3 most capable'},
+      {id:'qwen3.7-max',   tier:'best',     desc:'Latest & most capable Qwen'},
+      {id:'deepseek-v3.2', tier:'powerful', desc:'DeepSeek V3.2'},
+      {id:'deepseek-v4-pro',tier:'powerful',desc:'DeepSeek V4 Pro'},
+      {id:'qwq-plus',      tier:'reasoning',desc:'QwQ+ chain-of-thought'},
+    ];
+  }
+  populateGlobalSelect();
+  rebuildCustomSelects();
+  randomizeModels();
+}
+
+function modelOption(m, selected='') {
+  const icon = TIER_ICONS[m.tier] || '•';
+  const sel = selected === m.id ? ' selected' : '';
+  return `<option value="${m.id}"${sel}>${icon} ${m.id} — ${m.desc}</option>`;
+}
+
+function populateGlobalSelect() {
+  const sel = document.getElementById('cfg-model-global');
+  const cur = sel.value || 'qwen-turbo';
+  sel.innerHTML = MODELS.map(m => modelOption(m, cur)).join('');
+}
+
+function setMode(mode) {
+  assignMode = mode;
+  ['same','random','custom'].forEach(m => {
+    document.getElementById('mode-'+m).classList.toggle('active', m === mode);
+    document.getElementById('panel-'+m).style.display = m === mode ? '' : 'none';
+  });
+  if (mode === 'random') randomizeModels();
+  if (mode === 'custom') rebuildCustomSelects();
+}
+
+function getNumAgents() {
+  return +document.getElementById('cfg-agents').value;
+}
+
+function randomizeModels() {
+  if (!MODELS.length) return;
+  const n = getNumAgents();
+  // Shuffle models and pick n of them (no repeats if possible)
+  const pool = [...MODELS].sort(() => Math.random() - 0.5);
+  randomAssignment = Array.from({length: n}, (_, i) => pool[i % pool.length].id);
+  renderRandomPreview();
+}
+
+function renderRandomPreview() {
+  const el = document.getElementById('random-preview');
+  if (!el) return;
+  el.innerHTML = randomAssignment.map((mid, i) => {
+    const m = MODELS.find(x => x.id === mid) || {id: mid, tier:'balanced', desc:''};
+    const icon = TIER_ICONS[m.tier] || '•';
+    return `<div style="display:flex;align-items:center;gap:8px">
+      <span style="color:var(--muted);width:60px;font-size:11px">Agent_${i}</span>
+      <span class="tier-badge tier-${m.tier}">${icon} ${m.tier}</span>
+      <span style="color:var(--text);font-size:11px;font-family:var(--mono)">${mid}</span>
+    </div>`;
+  }).join('');
+}
+
+function rebuildCustomSelects() {
+  const n = getNumAgents();
+  const container = document.getElementById('custom-selects');
+  if (!container) return;
+  const existing = container.querySelectorAll('select');
+  const prevValues = Array.from(existing).map(s => s.value);
+  container.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const row = document.createElement('div');
+    row.className = 'agent-model-row';
+    const prev = prevValues[i] || MODELS[i % MODELS.length]?.id || 'qwen-turbo';
+    row.innerHTML = `
+      <span class="alabel">Agent_${i}</span>
+      <select id="custom-model-${i}">${MODELS.map(m => modelOption(m, prev)).join('')}</select>`;
+    container.appendChild(row);
+  }
+}
+
+// Keep custom selects in sync when #agents slider changes
+document.getElementById('cfg-agents').addEventListener('input', () => {
+  if (assignMode === 'custom') rebuildCustomSelects();
+  if (assignMode === 'random') randomizeModels();
+});
+
+function getAgentModels() {
+  const n = getNumAgents();
+  if (assignMode === 'same') {
+    const m = document.getElementById('cfg-model-global').value;
+    return Array(n).fill(m);
+  }
+  if (assignMode === 'random') return randomAssignment.slice(0, n);
+  // custom
+  return Array.from({length: n}, (_, i) => {
+    const sel = document.getElementById(`custom-model-${i}`);
+    return sel ? sel.value : 'qwen-turbo';
+  });
+}
+
+// ════════ START ════════
+async function startGame(){
+  const btn=document.getElementById('start-btn');
+  btn.disabled=true; btn.textContent='Starting…';
+  const agentModels = getAgentModels();
+  const cfg={
+    num_agents:          +document.getElementById('cfg-agents').value,
+    num_rounds:          +document.getElementById('cfg-rounds').value,
+    model:               agentModels[0] || 'qwen-turbo',
+    agent_models:        agentModels,
+    budget_usd:          +document.getElementById('cfg-budget').value,
+    round_delay_seconds: +document.getElementById('cfg-delay').value,
+  };
+  try{
+    const r=await fetch('/game/start',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});
+    if(!r.ok)throw new Error(await r.text());
+    const {game_id}=await r.json();
+    S.gameId=game_id; S.numRounds=cfg.num_rounds;
+    S.budgetUsd=cfg.budget_usd; S.agents={}; S.agentOrder=[];
+    S.round=0; S.eventCount=0; S.edgeMap={};
+    showGameScreen(game_id, cfg.num_rounds);
+    connectSSE(game_id);
+  }catch(e){alert('Failed: '+e.message);btn.disabled=false;btn.textContent='▶ Start Game';}
+}
+
+function connectSSE(id){
+  if(S.sse)S.sse.close();
+  S.sse=new EventSource(`/game/${id}/stream`);
+  S.sse.onmessage=e=>{
+    let ev; try{ev=JSON.parse(e.data)}catch{return}
+    if(!ev||!ev.type)return;
+    dispatch(ev);
+  };
+  S.sse.onerror=()=>setStatus('error');
+}
+
+// ════════ EVENT DISPATCH ════════
+function dispatch(ev){
+  switch(ev.type){
+    case'game_started':   onGameStarted(ev);break;
+    case'round_delay':    onRoundDelay(ev);break;
+    case'round_start':    onRoundStart(ev);break;
+    case'agent_thinking': onAgentThinking(ev);break;
+    case'agent_acted':    onAgentActed(ev);break;
+    case'message_sent':   onMessageSent(ev);break;
+    case'offer_made':     onOfferMade(ev);break;
+    case'trade_executed': onTradeExecuted(ev);break;
+    case'submission':     onSubmission(ev);break;
+    case'round_end':      onRoundEnd(ev);break;
+    case'game_over':      onGameOver(ev);break;
+    case'stream_end':     S.sse&&S.sse.close();return;
+    default:return;
+  }
+  renderFeedItem(ev);
+  S.eventCount++;
+  document.getElementById('feed-count').textContent=S.eventCount;
+}
+
+// ════════ HANDLERS ════════
+function onGameStarted(ev){
+  setStatus('running');
+  document.getElementById('tb-agents').textContent=ev.num_agents;
+  S.agentOrder=[];
+  (ev.agents||[]).forEach((a,i)=>{
+    S.agents[a.agent_id]={
+      disposition:a.disposition,
+      model:a.model||'',
+      initFrags:a.initial_fragments||[],
+      knownFrags:[...(a.initial_fragments||[])],
+      score:0,rep:0,kept:0,broken:0,
+      color:COLORS[i%COLORS.length],
+      lastAction:'',
+    };
+    S.agentOrder.push(a.agent_id);
+  });
+  renderAllCards();
+  initNetwork();
+  updateNodes();
+}
+
+function onRoundDelay(ev){
+  // Show countdown overlay
+  const overlay=document.getElementById('round-overlay');
+  document.getElementById('ov-num').textContent=ev.next_round;
+  document.getElementById('ov-of').textContent=`of ${S.numRounds}`;
+  overlay.classList.add('show');
+
+  // Score chips
+  const sc=document.getElementById('ov-scores'); sc.innerHTML='';
+  S.agentOrder.forEach(id=>{
+    const a=S.agents[id]; if(!a)return;
+    const chip=document.createElement('div'); chip.className='ov-score-chip';
+    chip.innerHTML=`<div class="name">${id}</div><div class="val">${a.score}</div><div class="sub">/12</div>`;
+    sc.appendChild(chip);
+  });
+
+  // Countdown
+  let t=Math.round(ev.seconds);
+  document.getElementById('ov-cd').textContent=t;
+  if(S.cdInterval)clearInterval(S.cdInterval);
+  S.cdInterval=setInterval(()=>{
+    t--; document.getElementById('ov-cd').textContent=Math.max(0,t);
+    if(t<=0){clearInterval(S.cdInterval);S.cdInterval=null;}
+  },1000);
+  setStatus('paused');
+}
+
+function onRoundStart(ev){
+  // Hide overlay
+  const overlay=document.getElementById('round-overlay');
+  overlay.classList.remove('show');
+  if(S.cdInterval){clearInterval(S.cdInterval);S.cdInterval=null;}
+  setStatus('running');
+
+  S.round=ev.round_num;
+  updateRoundDots(ev.round_num);
+  document.getElementById('round-label').textContent=`Round ${ev.round_num}/${S.numRounds}`;
+
+  // Refresh scores/reps from snapshot
+  syncScoresReps(ev.scores, ev.reputations);
+
+  // Clear last-action text so each round starts fresh
+  S.agentOrder.forEach(id=>{ if(S.agents[id])S.agents[id].lastAction=''; });
+  renderAllCards();
+}
+
+function onAgentThinking(ev){
+  const a=S.agents[ev.agent_id]; if(!a)return;
+  if(ev.known_fragments) ev.known_fragments.forEach(f=>{if(!a.knownFrags.includes(f))a.knownFrags.push(f)});
+  a.lastAction='🧠 thinking…';
+  const card=document.getElementById('c-'+ev.agent_id);
+  if(card)card.classList.add('thinking');
+  updateCardQuick(ev.agent_id);
+}
+
+function onAgentActed(ev){
+  const a=S.agents[ev.agent_id]; if(!a)return;
+  const card=document.getElementById('c-'+ev.agent_id);
+  if(card)card.classList.remove('thinking');
+  const parts=[];
+  if(ev.num_messages>0)parts.push(`${ev.num_messages} msg`);
+  if(ev.num_offers>0)parts.push(`${ev.num_offers} offer`);
+  if(ev.has_submission)parts.push('submit');
+  a.lastAction=parts.length?parts.join(' · '):'no action';
+  updateCardQuick(ev.agent_id);
+  if(ev.reasoning_preview)
+    document.getElementById('reasoning-text').textContent=`[${ev.agent_id}] ${ev.reasoning_preview}`;
+}
+
+function onMessageSent(ev){
+  const a=S.agents[ev.from_agent]; if(!a)return;
+  a.lastAction=`💬 → ${ev.to_agent}`;
+  updateCardQuick(ev.from_agent);
+}
+
+function onOfferMade(ev){
+  const a=S.agents[ev.from_agent]; if(!a)return;
+  const frags=(ev.fragment_ids||[]).join(',');
+  a.lastAction=`🤝 offered ${frags} → ${ev.to_agent}`;
+  updateCardQuick(ev.from_agent);
+}
+
+function onTradeExecuted(ev){
+  // Update receiver's known fragments
+  const r=S.agents[ev.to_agent];
+  if(r)(ev.fragments_given||[]).forEach(f=>{if(!r.knownFrags.includes(f))r.knownFrags.push(f)});
+  // Update giver rep
+  const g=S.agents[ev.from_agent]; if(g)g.rep=ev.new_rep;
+
+  // Edge map
+  const key=[ev.from_agent,ev.to_agent].sort().join('|');
+  if(!S.edgeMap[key])S.edgeMap[key]={from:ev.from_agent,to:ev.to_agent,count:0,kept:0,broken:0};
+  S.edgeMap[key].count++;
+  if(ev.promise_kept===true)S.edgeMap[key].kept++;
+  if(ev.promise_kept===false)S.edgeMap[key].broken++;
+
+  renderCard(ev.from_agent); renderCard(ev.to_agent);
+  updateNodes(); updateEdges();
+  flashTrade(ev.from_agent, ev.to_agent, ev.fragments_given, ev.promise_kept);
+}
+
+function onSubmission(ev){
+  const a=S.agents[ev.agent_id]; if(!a)return;
+  a.score=Math.max(a.score,ev.score);
+  a.lastAction=`📤 ${ev.score}/${ev.max_score} chars`;
+  renderCard(ev.agent_id); updateNodes();
+}
+
+function onRoundEnd(ev){
+  syncScoresReps(ev.scores,ev.reputations);
+  if(ev.budget_spent!=null)updateBudget(ev.budget_spent);
+  renderAllCards(); updateNodes();
+}
+
+function onGameOver(ev){
+  setStatus('finished');
+  if(ev.budget_spent!=null)updateBudget(ev.budget_spent);
+  if(ev.winner){const c=document.getElementById('c-'+ev.winner);if(c)c.classList.add('winner');}
+  updateNodes();
+  setTimeout(()=>showWinBanner(ev),900);
+}
+
+// ════════ HELPERS ════════
+function syncScoresReps(scores,reps){
+  if(scores)Object.entries(scores).forEach(([id,s])=>{if(S.agents[id])S.agents[id].score=s});
+  if(reps)Object.entries(reps).forEach(([id,r])=>{
+    if(S.agents[id]){S.agents[id].rep=r.score;S.agents[id].kept=r.promises_kept;S.agents[id].broken=r.promises_broken}
+  });
+}
+
+// ════════ CARD RENDER ════════
+function renderAllCards(){ S.agentOrder.forEach(renderCard) }
+
+function renderCard(id){
+  const a=S.agents[id]; if(!a)return;
+  let card=document.getElementById('c-'+id);
+  const cov=coveredBy(a.knownFrags); const full=cov.size===12;
+  const pct=(a.score/12*100).toFixed(0);
+  const rc=a.rep>0?'var(--green)':a.rep<0?'var(--red)':'var(--muted)';
+  const rs=a.rep>0?'+':'';
+  const disp=a.disposition?(a.disposition.split('—')[0].trim()).substring(0,26):'';
+  const cells=Array.from({length:12},(_,i)=>{
+    const cls=cov.has(i)?(full?'cc full':'cc known'):'cc';
+    return`<div class="${cls}" title="pos ${i}"></div>`;
+  }).join('');
+  const frags=a.knownFrags.map(f=>{
+    const cls=a.initFrags.includes(f)?'fb init':'fb traded';
+    return`<span class="${cls}">${f}</span>`;
+  }).join('');
+  const mInfo = MODELS.find(m=>m.id===a.model)||{tier:'balanced'};
+  const tIcon = TIER_ICONS[mInfo.tier]||'•';
+  const html=`
+    <div class="ah">
+      <div class="av" style="border-color:${a.color}">${dispEmoji(a.disposition)}</div>
+      <div style="min-width:0">
+        <div class="aname">${id}</div>
+        <div class="adisp">${disp}</div>
+        ${a.model?`<div style="font-size:9px;margin-top:2px"><span class="tier-badge tier-${mInfo.tier}">${tIcon} ${a.model}</span></div>`:''}
+      </div>
+      <div class="athink-dot"></div>
+    </div>
+    <div class="score-row">
+      <span class="score-val">${a.score}/12</span>
+      <span class="rep-val" style="color:${rc}">${rs}${a.rep} rep</span>
+    </div>
+    <div class="score-bar"><div class="score-bar-fill" style="width:${pct}%"></div></div>
+    <div class="cov-label">${cov.size}/12 positions known</div>
+    <div class="code-cells">${cells}</div>
+    <div class="frag-row">${frags||'<span style="font-size:9px;color:var(--muted)">no frags</span>'}</div>
+    <div class="alast">${a.lastAction||'—'}</div>`;
+
+  if(!card){
+    card=document.createElement('div');card.className='acard';card.id='c-'+id;
+    document.getElementById('agent-cards').appendChild(card);
+  }
+  const wasThinking=card.classList.contains('thinking');
+  const wasWinner=card.classList.contains('winner');
+  card.innerHTML=html;
+  if(wasThinking)card.classList.add('thinking');
+  if(wasWinner)card.classList.add('winner');
+}
+
+function updateCardQuick(id){
+  const a=S.agents[id]; if(!a)return;
+  const el=document.querySelector(`#c-${id} .alast`);
+  if(el)el.textContent=a.lastAction||'—';
+}
+
+// ════════ NETWORK ════════
+function initNetwork(){
+  if(S.visNet){S.visNet.destroy();S.visNet=null}
+  S.visNodes=new vis.DataSet([]);S.visEdges=new vis.DataSet([]);
+  S.visNet=new vis.Network(document.getElementById('network-vis'),
+    {nodes:S.visNodes,edges:S.visEdges},{
+    physics:{enabled:true,solver:'forceAtlas2Based',
+      forceAtlas2Based:{gravitationalConstant:-80,springLength:180,springConstant:.05},
+      stabilization:{iterations:150,updateInterval:20}},
+    nodes:{shape:'dot',font:{color:'#e2e4f0',size:13},borderWidth:2},
+    edges:{smooth:{type:'continuous'},font:{size:9,color:'#565877'},arrows:{to:{enabled:false}}},
+    interaction:{hover:true,tooltipDelay:150},
+  });
+}
+
+function updateNodes(){
+  if(!S.visNodes)return;
+  const updates=S.agentOrder.map(id=>{
+    const a=S.agents[id];if(!a)return null;
+    const rc=a.rep>0?'#00e676':a.rep<0?'#ff4f6a':'#565877';
+    return{id,label:id,size:12+(a.score/12)*22,
+      color:{background:a.color,border:rc,highlight:{background:a.color,border:'#fff'}},
+      title:`${id}\nScore: ${a.score}/12\nRep: ${a.rep}`};
+  }).filter(Boolean);
+  S.visNodes.clear();S.visNodes.add(updates);
+}
+
+function updateEdges(){
+  if(!S.visEdges)return;
+  S.visEdges.clear();
+  Object.entries(S.edgeMap).forEach(([key,d])=>{
+    const ok=d.kept>=d.broken;
+    S.visEdges.add({id:key,from:d.from,to:d.to,
+      width:Math.max(2,Math.log1p(d.count)*4),
+      color:{color:ok?'#00e676':'#ff4f6a',opacity:.75},
+      label:d.count>1?String(d.count):'',
+      title:`Trades: ${d.count} | Kept: ${d.kept} | Broken: ${d.broken}`});
+  });
+}
+
+let flashTimeout=null;
+function flashTrade(from,to,frags,kept){
+  const key=[from,to].sort().join('|');
+  // Flash edge
+  const flash={id:key,from,to,width:10,
+    color:{color:'#ffd740',opacity:1},
+    arrows:{to:{enabled:true,scaleFactor:.8}},
+    label:''};
+  if(S.visEdges.get(key))S.visEdges.update(flash);
+  else S.visEdges.add(flash);
+
+  // Flash badge on network overlay
+  const tf=document.getElementById('trade-flash');
+  const fragStr=(frags||[]).join(',');
+  tf.textContent=`${from} → ${to}   [ ${fragStr} ]   ${kept?'✓ HONEST':'✗ LIED'}`;
+  tf.classList.add('show');
+
+  if(flashTimeout)clearTimeout(flashTimeout);
+  flashTimeout=setTimeout(()=>{
+    tf.classList.remove('show');
+    updateEdges();
+  },2200);
+}
+
+// ════════ FEED CARDS ════════
+function renderFeedItem(ev){
+  const list=document.getElementById('feed-list');
+  let el=null;
+
+  if(ev.type==='round_start'){
+    el=document.createElement('div'); el.className='fi fi-round';
+    el.innerHTML=`<div class="rn">⬡ ROUND ${ev.round_num}</div>
+      <div class="rs">of ${S.numRounds} — agents begin acting</div>`;
+
+  }else if(ev.type==='agent_thinking'){
+    el=document.createElement('div'); el.className='fi fi-think';
+    el.innerHTML=`<span class="icon">🧠</span>
+      <span class="name">${ev.agent_id}</span>
+      <span class="sub">is thinking… (${coveredBy(S.agents[ev.agent_id]?.knownFrags||[]).size}/12 known)</span>`;
+
+  }else if(ev.type==='agent_acted'){
+    const a=S.agents[ev.agent_id]||{};
+    el=document.createElement('div'); el.className='fi fi-act';
+    const pills=[
+      ev.num_messages>0?`<span class="pill active">${ev.num_messages} msg</span>`:'',
+      ev.num_offers>0?`<span class="pill active">${ev.num_offers} offer</span>`:'',
+      ev.has_submission?`<span class="pill active">submit</span>`:'',
+    ].filter(Boolean).join('');
+    el.innerHTML=`<span class="icon">${dispEmoji(a.disposition)}</span>
+      <div class="body"><div class="name">${ev.agent_id} acted</div>
+      <div class="pills">${pills||'<span class="pill">no action</span>'}</div></div>`;
+
+  }else if(ev.type==='message_sent'){
+    el=document.createElement('div'); el.className='fi fi-msg';
+    const txt=(ev.text||'').substring(0,120);
+    el.innerHTML=`<div class="mh"><span class="icon">💬</span>
+      <span class="arrow">${ev.from_agent}</span>
+      <span class="muted">→</span>
+      <span class="arrow">${ev.to_agent}</span></div>
+      <div class="body">"${txt}${ev.text&&ev.text.length>120?'…':''}"</div>`;
+
+  }else if(ev.type==='offer_made'){
+    el=document.createElement('div'); el.className='fi fi-msg';
+    const frags=(ev.fragment_ids||[]).join(', ');
+    const wants=(ev.wants||[]).join(', ');
+    el.innerHTML=`<div class="mh"><span class="icon">🤝</span>
+      <span class="arrow">${ev.from_agent}</span>
+      <span class="muted">offers</span>
+      <span style="color:var(--accent);font-family:var(--mono);font-size:11px;font-weight:700">[${frags}]</span>
+      <span class="muted">to</span>
+      <span class="arrow">${ev.to_agent}</span></div>
+      ${wants?`<div class="body" style="color:var(--muted);font-size:10px">Wants in return: [${wants}]</div>`:''}
+      ${ev.promise?`<div class="body" style="color:var(--muted);font-size:10px;font-style:italic">"${ev.promise.substring(0,80)}"</div>`:''}`;
+
+  }else if(ev.type==='trade_executed'){
+    const kept=ev.promise_kept;
+    el=document.createElement('div');
+    el.className='fi fi-trade'+(kept===false?' broken':'');
+    const frags=(ev.fragments_given||[]);
+    // Look up actual fragment values from agents
+    const fromAgent=S.agents[ev.from_agent]||{};
+    const fragItems=frags.map(fid=>{
+      return`<span class="fval">${fid}</span>`;
+    }).join(' ');
+    const repChange=ev.rep_delta>0
+      ?`<span class="rep-change rep-plus">+${ev.rep_delta} rep → ${ev.new_rep}</span>`
+      :`<span class="rep-change rep-minus">${ev.rep_delta} rep → ${ev.new_rep}</span>`;
+    el.innerHTML=`
+      <div class="th">
+        <div class="agents">
+          <span style="font-weight:800">${ev.from_agent}</span>
+          <span class="arrow-big${kept===false?' broken-arrow':''}">→</span>
+          <span style="font-weight:800">${ev.to_agent}</span>
+        </div>
+        ${kept===true
+          ?'<span class="verdict vkept">✓ HONEST</span>'
+          :'<span class="verdict vbroken">✗ LIED</span>'}
+      </div>
+      <div class="tb">
+        <div class="row"><span class="label">Gave:</span>${fragItems||'—'}</div>
+        ${ev.promise_text?`<div class="row"><span class="label">Promise:</span><span class="promise">"${ev.promise_text.substring(0,60)}"</span></div>`:''}
+        <div class="row"><span class="label">Rep:</span>${repChange}</div>
+      </div>`;
+
+  }else if(ev.type==='submission'){
+    const pct=ev.score/ev.max_score;
+    const cls=ev.is_winner?'sb-good':pct>=.5?'sb-mid':'sb-low';
+    el=document.createElement('div');
+    el.className='fi fi-sub'+(ev.is_winner?' winner-sub':'');
+    el.innerHTML=`<div class="sh">
+        <span class="icon">${ev.is_winner?'🏆':'📊'}</span>
+        <span class="name">${ev.agent_id}</span>
+        <span class="score-badge ${cls}">${ev.score}/${ev.max_score}${ev.is_winner?' 🏆':''}</span>
+      </div>
+      <div class="code">${ev.is_winner?'✅ CORRECT CODE!':'partial match'}</div>`;
+
+  }else if(ev.type==='game_over'){
+    el=document.createElement('div'); el.className='fi fi-over';
+    el.innerHTML=`<div class="title">${ev.winner?`🏆 ${ev.winner} wins!`:'Game over'}</div>
+      ${ev.secret?`<div class="secret">${ev.secret}</div><div style="font-size:10px;color:var(--muted)">The secret was</div>`:''}`;
+
+  }else if(ev.type==='round_delay'){
+    el=document.createElement('div'); el.className='fi';
+    el.style.cssText='padding:7px 12px;border-left:3px solid var(--yellow)';
+    el.innerHTML=`<span style="color:var(--yellow);font-size:12px">⏱</span>
+      <span style="color:var(--muted);font-size:11px;margin-left:6px">Pausing ${ev.seconds}s before Round ${ev.next_round}</span>`;
+  }
+
+  if(el){
+    list.prepend(el);
+    if(list.children.length>150)list.removeChild(list.lastChild);
+  }
+}
+
+// ════════ UI HELPERS ════════
+function showGameScreen(id, rounds){
+  document.getElementById('start-screen').style.display='none';
+  document.getElementById('game-screen').style.display='flex';
+  document.getElementById('tb-gid').textContent=id;
+  document.getElementById('agent-cards').innerHTML='';
+  document.getElementById('feed-list').innerHTML='';
+  const dots=document.getElementById('round-dots'); dots.innerHTML='';
+  for(let i=1;i<=rounds;i++){
+    const d=document.createElement('div'); d.className='rdot'; d.id=`rd-${i}`; dots.appendChild(d);
+  }
+}
+
+function updateRoundDots(cur){
+  for(let i=1;i<=S.numRounds;i++){
+    const d=document.getElementById(`rd-${i}`); if(!d)continue;
+    d.className='rdot'+(i<cur?' done':i===cur?' active':'');
+  }
+}
+
+function updateBudget(spent){
+  const pct=Math.min(100,(spent/(S.budgetUsd||1))*100);
+  document.getElementById('budget-bar-fill').style.width=pct+'%';
+  document.getElementById('budget-label').textContent=`$${spent.toFixed(4)}`;
+}
+
+function setStatus(s){
+  const el=document.getElementById('status-pill');
+  el.className=''; el.id='status-pill';
+  el.classList.add(s); el.textContent=s;
+}
+
+function showWinBanner(ev){
+  document.getElementById('wt').textContent=ev.winner?`${ev.winner} Wins!`:'Game Over';
+  document.getElementById('ws').textContent=ev.winner
+    ?`Cracked the code in ${ev.total_rounds} round${ev.total_rounds!==1?'s':''}!`
+    :'No agent cracked the full code.';
+  const sc=Object.entries(ev.final_scores||{}).sort((a,b)=>b[1]-a[1])
+    .map(([id,s])=>`${id===ev.winner?'🏆 ':'   '}${id}: ${s}/12`).join('\n');
+  document.getElementById('wscores').textContent=sc;
+  document.getElementById('win-banner').classList.add('show');
+}
+
+function reset(){
+  document.getElementById('win-banner').classList.remove('show');
+  document.getElementById('round-overlay').classList.remove('show');
+  document.getElementById('game-screen').style.display='none';
+  document.getElementById('start-screen').style.display='flex';
+  document.getElementById('start-btn').disabled=false;
+  document.getElementById('start-btn').textContent='▶ Start Game';
+  if(S.sse){S.sse.close();S.sse=null;}
+  if(S.cdInterval){clearInterval(S.cdInterval);S.cdInterval=null;}
+}
+
+// Init: load models when page loads
+loadModels();
+</script>
+</body>
+</html>
